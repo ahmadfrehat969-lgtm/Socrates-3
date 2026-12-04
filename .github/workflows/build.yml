@@ -1,0 +1,32 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Build
+        run: |
+          sudo apt-get install -y -qq p7zip-full > /dev/null 2>&1 || true
+          mkdir -p work
+          if [ -f socrates.7z ]; then (7z x -y socrates.7z -owork || 7zz x -y socrates.7z -owork) > /dev/null; fi
+          if [ -f socrates.txt ]; then cp socrates.txt work/; fi
+          T=$(find work -name 'socrates.txt' | head -1)
+          base64 -d "$T" > work/p.zip
+          unzip -qo work/p.zip -d work/proj
+          S=$(find work/proj -name settings.gradle.kts | head -1)
+          cd "$(dirname "$S")"
+          gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Socrates-apk
+          path: '**/build/outputs/apk/debug/app-debug.apk'
